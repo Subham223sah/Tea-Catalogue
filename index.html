@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Berlia Tea Company | Live Tea Catalogue</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Decorative Top Bar -->
+  <div class="top-accent"></div>
+
+  <!-- Premium Header -->
+  <header class="hero">
+    <div class="brand-badge">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+        <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+      </svg>
+    </div>
+    <h1 class="brand-name">BERLIA TEA COMPANY</h1>
+    <div class="divider"><span></span></div>
+    <p class="brand-address">P-36, India Exchange Place, 3rd Floor, Room No (50A), Kolkata 700001</p>
+    <div class="hero-actions">
+      <a href="tel:9433150062" class="action-pill call-pill">Call: 9433150062</a>
+      <a href="https://wa.me/919433150062?text=Hello%20Berlia%20Tea%20Company%2C%20I%20would%20like%20to%20inquire%20about%20your%20live%20tea%20catalogue." target="_blank" rel="noopener" class="action-pill wa-pill">WhatsApp Us</a>
+    </div>
+  </header>
+
+  <!-- Search & Filter Toolbar -->
+  <section class="toolbar">
+    <div class="search-box">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input type="text" id="search-input" placeholder="Search by Garden, Invoice, Grade, or Type..." />
+    </div>
+    <div id="filter-chips" class="filter-chips"></div>
+    <div class="meta-bar">
+      <span id="status">Loading live tea catalogue...</span>
+      <button id="refresh-btn" class="refresh-btn" title="Refresh Stock">↻ Refresh</button>
+    </div>
+  </section>
+
+  <!-- Catalogue Grid -->
+  <main class="container">
+    <div id="catalogue-grid" class="catalogue-grid"></div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <p class="footer-brand">BERLIA TEA COMPANY</p>
+    <p>P-36, India Exchange Place, 3rd Floor, Room No (50A), Kolkata 700001</p>
+    <p>Live stock updates directly from our inventory sheet • Contact: 9433150062</p>
+  </footer>
+
+  <!-- Full-Screen Image Zoom Modal -->
+  <div id="img-modal" class="modal" aria-hidden="true">
+    <span class="modal-close" id="modal-close">&times;</span>
+    <img class="modal-content" id="modal-img" alt="Tea sample preview" />
+    <div id="modal-caption" class="modal-caption"></div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
