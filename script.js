@@ -6,9 +6,57 @@
    LIVE TEA CATALOGUE
 ========================================== */
 
-// Google Sheets Published CSV URL
-const SHEET_CSV_URL =
-  "https://docs.google.com/spreadsheets/d/e/2PACX-1vQZV_2gYbanvASGv33p1JT9xHFoHG1akg7ofN5tomCohf458ReETKtkFMJrM-7PrC06txgYHT1hH9a_/pub?gid=0&single=true&output=csv";
+// Public, read-only Google Apps Script endpoint.
+// Replace this with your deployed Apps Script URL ending in /exec.
+const CATALOGUE_API_URL = "https://script.google.com/macros/s/AKfycbxhhC3x8EtSMU3xIyRzbUyJ-ZirVWOPAwsw8Pw90hvvPpcx6QqoMh3hpJa5g-ZbJvsIhg/exec";
+
+/**
+ * Load public catalogue fields through JSONP.
+ * JSONP avoids browser CORS restrictions with Apps Script ContentService.
+ * Do not put private information in the sheet columns returned by the API.
+ */
+function fetchCatalogueJSONP() {
+  return new Promise((resolve, reject) => {
+    if (!CATALOGUE_API_URL || CATALOGUE_API_URL.includes("PASTE_YOUR_")) {
+      reject(new Error("Apps Script API URL is not configured in script.js."));
+      return;
+    }
+
+    const callbackName = `berliaCatalogueCallback_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+    const script = document.createElement("script");
+    const timeoutId = window.setTimeout(() => {
+      cleanup();
+      reject(new Error("Catalogue API timed out. Please try again."));
+    }, 20000);
+
+    function cleanup() {
+      window.clearTimeout(timeoutId);
+      if (script.parentNode) script.parentNode.removeChild(script);
+      try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+    }
+
+    window[callbackName] = payload => {
+      cleanup();
+      if (!payload || payload.ok !== true || !Array.isArray(payload.data)) {
+        reject(new Error(payload && payload.message ? payload.message : "Invalid catalogue response."));
+        return;
+      }
+      resolve(payload.data);
+    };
+
+    script.onerror = () => {
+      cleanup();
+      reject(new Error("Could not contact the catalogue API."));
+    };
+
+    const url = new URL(CATALOGUE_API_URL);
+    url.searchParams.set("callback", callbackName);
+    url.searchParams.set("v", String(Date.now()));
+    script.src = url.toString();
+    script.async = true;
+    document.head.appendChild(script);
+  });
+}
 
 const WHATSAPP_NUMBER = "919433150062";
 
@@ -87,76 +135,6 @@ function escapeHTML(value) {
     return entities[char];
 
   });
-}
-
-
-/* ==========================================
-   2. CSV PARSER
-========================================== */
-
-function parseCSV(text) {
-
-  const rows = [];
-
-  let row = [];
-  let cell = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < text.length; i++) {
-
-    const char = text[i];
-    const nextChar = text[i + 1];
-
-    if (char === '"' && inQuotes && nextChar === '"') {
-
-      cell += '"';
-      i++;
-
-    } else if (char === '"') {
-
-      inQuotes = !inQuotes;
-
-    } else if (char === "," && !inQuotes) {
-
-      row.push(cell.trim());
-      cell = "";
-
-    } else if (
-      (char === "\n" || char === "\r") &&
-      !inQuotes
-    ) {
-
-      if (char === "\r" && nextChar === "\n") {
-        i++;
-      }
-
-      row.push(cell.trim());
-
-      if (row.some(value => value !== "")) {
-        rows.push(row);
-      }
-
-      row = [];
-      cell = "";
-
-    } else {
-
-      cell += char;
-
-    }
-  }
-
-  if (cell.length > 0 || row.length > 0) {
-
-    row.push(cell.trim());
-
-    if (row.some(value => value !== "")) {
-      rows.push(row);
-    }
-
-  }
-
-  return rows;
 }
 
 
@@ -521,7 +499,7 @@ function closeModal() {
 
 
 /* ==========================================
-   7. GOOGLE SHEET DATA LOADER
+   7. PRIVATE GOOGLE SHEET API LOADER
 ========================================== */
 
 async function loadCatalogue() {
@@ -533,148 +511,45 @@ async function loadCatalogue() {
   const status = getElement("status");
   const refreshBtn = getElement("refresh-btn");
 
-  if (status) {
-    status.textContent = "Syncing latest stock from Google Sheet...";
-  }
-
-  if (refreshBtn) {
-    refreshBtn.disabled = true;
-  }
+  if (status) status.textContent = "Syncing latest stock from secure sheet connection...";
+  if (refreshBtn) refreshBtn.disabled = true;
 
   try {
+    const rows = await fetchCatalogueJSONP();
 
-    const separator = SHEET_CSV_URL.includes("?") ? "&" : "?";
+    allTeas = rows.map(tea => ({
+      imgUrl: formatImageUrl(tea.image),
+      garden: safeText(tea.garden),
+      invoice: safeText(tea.invoice),
+      grade: safeText(tea.grade),
+      type: safeText(tea.type),
+      qtyBag: safeText(tea.qtyBag),
+      netWeight: safeText(tea.netWeight),
+      totalKgs: safeText(tea.totalKgs),
+      price: safeText(tea.price)
+    })).filter(tea => tea.garden || tea.invoice || tea.grade);
 
-    const requestURL =
-      `${SHEET_CSV_URL}${separator}t=${Date.now()}`;
-
-    const response = await fetch(requestURL, {
-      cache: "no-store"
-    });
-
-    if (!response.ok) {
-      throw new Error(`Google Sheet HTTP Error: ${response.status}`);
-    }
-
-    const csvText = await response.text();
-
-    if (
-      csvText.trim().startsWith("<!DOCTYPE") ||
-      csvText.trim().startsWith("<html")
-    ) {
-      throw new Error(
-        "Google Sheet returned HTML instead of CSV. Check publishing settings."
-      );
-    }
-
-    const rows = parseCSV(csvText);
-
-    if (rows.length <= 1) {
-
-      allTeas = [];
-
-      renderFilters();
-      renderCards();
-
-      if (status) {
-        status.textContent = "No tea stock available.";
-      }
-
-      return;
-
-    }
-
-
-    // Read headers
-    const headers = rows[0].map(header =>
-      safeText(header).replace(/^\uFEFF/, "").toLowerCase()
-    );
-
-
-    // Read column values
-    const getVal = (row, name) => {
-
-      const index = headers.indexOf(name.toLowerCase());
-
-      return index !== -1
-        ? safeText(row[index])
-        : "";
-
-    };
-
-
-    // Map Google Sheet data
-    allTeas = rows
-      .slice(1)
-      .map(row => ({
-
-        imgUrl: formatImageUrl(
-          getVal(row, "image")
-        ),
-
-        garden: getVal(row, "garden"),
-
-        invoice: getVal(row, "invoice"),
-
-        grade: getVal(row, "grade"),
-
-        type: getVal(row, "type"),
-
-        qtyBag: getVal(row, "quantity of bags"),
-
-        netWeight: getVal(row, "net weight"),
-
-        totalKgs: getVal(row, "total kgs"),
-
-        price: getVal(row, "price")
-
-      }))
-      .filter(tea =>
-        tea.garden || tea.invoice || tea.grade
-      );
-
-
-    // Render catalogue
     renderFilters();
-
     renderCards();
 
     if (status) {
-
-      status.textContent =
-        `Live Stock Updated Successfully • ${allTeas.length} Lots`;
-
+      status.textContent = allTeas.length
+        ? `Live Stock Updated Successfully • ${allTeas.length} Lots`
+        : "No tea stock available.";
     }
 
-    console.log(
-      "Berlia Tea Catalogue Loaded:",
-      allTeas.length,
-      "Lots"
-    );
+    console.log("Berlia Tea Catalogue Loaded:", allTeas.length, "Lots");
 
   } catch (error) {
-
     console.error("Catalogue Loading Error:", error);
-
     if (status) {
-
-      status.textContent =
-        "Sheet load nahi ho payi. Published CSV URL aur internet connection check karein.";
-
+      status.textContent = "Live stock load nahi ho paya. Please refresh after some time.";
     }
-
   } finally {
-
     isLoading = false;
-
-    if (refreshBtn) {
-      refreshBtn.disabled = false;
-    }
-
+    if (refreshBtn) refreshBtn.disabled = false;
   }
-
 }
-
 
 /* ==========================================
    8. INITIALIZE WEBSITE
@@ -762,5 +637,4 @@ if (document.readyState === "loading") {
   initializeCatalogue();
 
 }
-
 
