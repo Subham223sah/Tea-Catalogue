@@ -620,7 +620,7 @@ async function loadCatalogue() {
 
         type: getVal(row, "type"),
 
-        qtyBag: getVal(row, "quantity of bag"),
+        qtyBag: getVal(row, "quantity of bags"),
 
         netWeight: getVal(row, "net weight"),
 
